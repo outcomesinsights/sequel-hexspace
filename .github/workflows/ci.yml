@@ -201,8 +201,12 @@ jobs:
 
     # `contents: read` is for the checkout, and again is the whole of it. Beyond
     # the setup-ruby, mise-action, setup-just and cache reasoning on the `lint`
-    # job above, this job adds two steps and neither needs a scope:
+    # job above, this job adds three steps and none needs a scope:
     #
+    #   - `actions/setup-java` for the thriftserver's Java 17: its `token` input
+    #     (default `github.token`) only fetches version manifests from public
+    #     github.com repos, and the JDK comes from the runner's tool cache or
+    #     a public download. No `cache:` input is set, so it uses no cache.
     #   - `actions/cache` for the Spark download: same cache service, same
     #     runtime token, no token input on the action.
     #   - `actions/upload-artifact` for coverage: its action.yml at v7.0.1
@@ -214,8 +218,8 @@ jobs:
     #
     # The Spark tarball comes from archive.apache.org and `bundle install` from
     # rubygems.org; the Gemfile has no git sources. The only GitHub API calls in
-    # this job are the release downloads of the three setup actions, against
-    # other public repos, which no scope here governs.
+    # this job are the release and manifest downloads of the four setup
+    # actions, against other public repos, which no scope here governs.
     permissions:
       contents: read
 
@@ -251,6 +255,14 @@ jobs:
       # Honours BUNDLE_WITHOUT above, so its `bundle install` is a no-op over
       # bundler-cache rather than a second install that pulls the lint group.
       - run: just setup
+
+      # Spark 3.5 runs on Java 8, 11 or 17 only. The default Java on
+      # ubuntu-latest (ubuntu-26.04) is 25, and the thriftserver fails to start
+      # on it. Pin 17, the newest version that Spark 3.5 supports.
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: "temurin"
+          java-version: "17"
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
