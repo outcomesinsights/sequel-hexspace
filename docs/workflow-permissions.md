@@ -136,21 +136,24 @@ Every job in this repo declares its own block, and all three workflow files carr
 `permissions: {}` at the workflow level, so nothing reaches a job by inheritance. Read from the
 files on 2026-10-02:
 
-| Workflow                    | Scope        | Block                                     |
-| --------------------------- | ------------ | ----------------------------------------- |
-| `ci.yml`                    | workflow     | `{}`                                      |
-| `ci.yml`                    | `lint`       | `contents: read`                          |
-| `ci.yml`                    | `test`       | `contents: read`                          |
-| `ci.yml`                    | `ci`         | `{}`                                      |
-| `release.yml`               | workflow     | `{}`                                      |
-| `release.yml`               | `verify`     | `actions: read`, `contents: read`         |
-| `release.yml`               | `push`       | `contents: read`, `id-token: write`       |
-| `dependabot-auto-merge.yml` | workflow     | `{}`                                      |
-| `dependabot-auto-merge.yml` | `dependabot` | `contents: write`, `pull-requests: write` |
+| Workflow                    | Scope            | Block                                     |
+| --------------------------- | ---------------- | ----------------------------------------- |
+| `ci.yml`                    | workflow         | `{}`                                      |
+| `ci.yml`                    | `lint`           | `contents: read`                          |
+| `ci.yml`                    | `test`           | `contents: read`                          |
+| `ci.yml`                    | `ci`             | `{}`                                      |
+| `release.yml`               | workflow         | `{}`                                      |
+| `release.yml`               | `verify`         | `actions: read`, `contents: read`         |
+| `release.yml`               | `push`           | `contents: read`, `id-token: write`       |
+| `release.yml`               | `github-release` | `contents: write`                         |
+| `dependabot-auto-merge.yml` | workflow         | `{}`                                      |
+| `dependabot-auto-merge.yml` | `dependabot`     | `contents: write`, `pull-requests: write` |
 
-Three write grants, in two jobs. `dependabot-auto-merge.yml`'s `dependabot` job holds the only
-`contents: write` left in the repo: `pull-requests: write` approves the PR, `contents: write`
-enables auto-merge, and GitHub requires the two together. `release.yml`'s `push` job holds
+Three write grants, in two jobs. `release.yml`'s `github-release` job holds `contents: write`
+alone (added 2026-12-09, because `gh release create` needs it). It is a job of its own so that
+`push` never holds it, and it holds no `id-token`, so it cannot mint a rubygems token.
+`dependabot-auto-merge.yml`'s `dependabot` job holds `pull-requests: write`, which approves the
+PR, and `contents: write`, which enables auto-merge. GitHub requires the two together. `release.yml`'s `push` job holds
 `id-token: write` and otherwise only reads. It held `contents: write` when this page was written,
 needed solely by `rubygems/release-gem`'s `rake release` pushing a git tag, and that scope left
 with the action in `703484f`.

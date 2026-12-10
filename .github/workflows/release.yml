@@ -8,13 +8,18 @@ name: Release
 # the arrangement is that no long-lived credential exists to leak, rotate, or tie
 # the gem to one person's machine.
 #
+# After the gem is on rubygems.org, a third job (`github-release`) creates the
+# GitHub Release for the tag, with that version's CHANGELOG.md section as the
+# notes. It fails if the section is missing or empty.
+#
 # Two things here are load-bearing for that registration, which is keyed on
 # owner/repo/WORKFLOW FILENAME/environment: this file must stay named
 # `release.yml`, and the publishing job must stay under `environment: release`.
 # The registered environment column is empty, which rubygems treats as a
 # wildcard and so still accepts a token naming an environment; pinning it is
 # deferred, and docs/release-setup.md records why, along with the condition to
-# revisit under (a third job in this file).
+# revisit under (a job in this file besides `verify` and `push`; the
+# `github-release` job qualifies only on paper, see that file).
 #
 # To cut a release: bump s.version in the gemspec, land it on main, wait for CI
 # to go green, then push a matching tag (`git tag v2.0.1 && git push origin
@@ -32,7 +37,7 @@ on:
     tags:
       - "v*"
 
-# Deny by default: every scope a job does not name is none. BOTH jobs below
+# Deny by default: every scope a job does not name is none. EVERY job below
 # therefore declare their own block, and each one is reasoned out in a comment
 # there, because nothing in this repo's gate checks a block for being too
 # NARROW -- actionlint and zizmor were both probed against exactly that defect
@@ -287,3 +292,58 @@ jobs:
           done
           echo "::error::rubygems.org still does not list $VERSION"
           exit 1
+
+  # Creates the GitHub Release for the tag, with that version's CHANGELOG.md
+  # section as the notes. A separate job so that `push`, which holds
+  # `id-token: write`, never holds `contents: write`, and so that this job,
+  # which holds `contents: write`, can never mint a rubygems token. It runs only
+  # after `push` has confirmed rubygems.org serves the version, so a failed
+  # publish leaves no Release behind.
+  github-release:
+    needs: [verify, push]
+    runs-on: ubuntu-latest
+
+    # `contents: write` is what `gh release create` needs. Nothing else is
+    # granted: no `id-token`, so this job cannot mint a rubygems token. It has
+    # no `environment` for the same reason: it publishes nothing to rubygems.
+    # Read docs/workflow-permissions.md before widening it.
+    permissions:
+      contents: write
+
+    env:
+      VERSION: ${{ needs.verify.outputs.version }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The notes are the "## [VERSION]" section of CHANGELOG.md, up to the next
+      # "## [" heading or, for the oldest section, up to the block of
+      # "[X.Y.Z]: url" link definitions at the end of the file (this changelog
+      # keeps them there, so without the stop the oldest section's notes would
+      # end in every version's compare link). A missing or empty section fails
+      # the job.
+      - name: Extract the release notes from CHANGELOG.md
+        run: |
+          set -euo pipefail
+          awk -v head="## [$VERSION]" '
+            index($0, "## [") == 1 { if (found) exit; if (index($0, head) == 1) { found = 1; next } }
+            found && /^\[[^]]+\]: / { exit }
+            found { print }
+          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
+            echo "::error::CHANGELOG.md has no non-empty section for $VERSION"
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/notes.md"
+
+      # --verify-tag refuses to create a tag; the release attaches to the pushed
+      # one. A release that already exists fails the job.
+      - name: Create the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" --verify-tag --title "$TAG" \
+            --notes-file "$RUNNER_TEMP/notes.md"

@@ -55,7 +55,9 @@ the environment carried no protection rules, so that bought nothing. It now rest
 deployments to `v*` tags, so pinning would close a narrow but real gap: a second job added to
 this workflow could skip the environment, skip that restriction, and still push a gem. The
 condition to revisit under is therefore concrete — if `release.yml` ever gains a job besides
-`verify` and `push`, pin the column.
+`verify` and `push`, pin the column. `github-release`, added after this page was first written,
+does not trip it: it holds no `id-token` permission, so it cannot mint a rubygems token at all.
+Pin the column if that job ever gains `id-token: write`.
 
 ## Cutting a release
 
@@ -81,7 +83,12 @@ In order, because each step gates the next:
    whatever `main`'s tip happens to be** — see below.
 6. `git tag vX.Y.Z && git push origin vX.Y.Z`. The tag must name the version the gemspec reads —
    `verify` asserts it, so a mismatch fails the release instead of publishing the wrong number.
-7. Confirm <https://rubygems.org/gems/sequel-hexspace> lists the new version.
+7. Confirm <https://rubygems.org/gems/sequel-hexspace> lists the new version. The workflow's
+   `github-release` job then creates the GitHub Release for the tag, with that version's
+   `CHANGELOG.md` section as the notes, so confirm <https://github.com/outcomesinsights/sequel-hexspace/releases>
+   lists it too. The job fails if the section is missing or empty, and by then the gem is already
+   published, so check the section at step 3. If only that job fails, fix nothing in the tag (it is
+   immutable): create the Release by hand with `gh release create vX.Y.Z --verify-tag --title vX.Y.Z --notes-file <section>`.
 
 Being a gem owner on rubygems.org is not required for any of this. Anyone with write access to
 the repo can cut a release, which is the main thing Trusted Publishing bought.
@@ -189,6 +196,7 @@ describes. Checked against the file as it stands:
   for `failure` and `cancelled` only, so a run whose `test` job had been SKIPPED recorded
   conclusion `success` and would have satisfied this check. It is now a positive assertion that
   every job in its `needs:` reported `success`; probe it with `./docs/ci-gate-probe.sh`.
+
 - `push` builds the gem, then installs it into an empty `GEM_HOME`/`GEM_PATH` from an empty
   directory and loads the adapter from there, asserting that `Sequel::Hexspace::Database` and
   `Sequel::Spark::DatabaseMethods` were defined under the installed gem's own `gem_dir` and that
@@ -196,6 +204,13 @@ describes. Checked against the file as it stands:
   built and pushed in one action and so left no seam to put it in. It is spelled out step by step
   because the gemspec's `s.files` is an allowlist and nothing else in the pipeline notices a file
   the allowlist omits.
+
+- `github-release` runs after `push` (`needs: [verify, push]`), so no Release exists for a version
+  that did not reach rubygems.org. It holds only `contents: write`, in a job of its own so that
+  `push` never holds it. It copies the `## [X.Y.Z]` section of `CHANGELOG.md` (up to the next
+  `## [` heading or the `[X.Y.Z]: url` link definitions at the end of the file) into a notes file, fails if that file is empty, and runs
+  `gh release create "$TAG" --verify-tag --title "$TAG" --notes-file ...`. Releases for v1.0.0
+  through v2.1.0 were created by hand on 2026-12-09, because the job did not exist yet.
 
 The 2.0.0 row in the table at the top of this page predates all of it: that release was published
 by `rubygems/release-gem@v1`, before `verify` existed in this form.
