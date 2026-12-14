@@ -19,7 +19,7 @@ gemspec
 # `bundle exec rubocop` starts failing with "rubocop not found". (Bundler 4.0
 # removed the flag outright.)
 group :lint do
-  gem "rubocop", "~> 1.91"
+  gem "rubocop", "~> 1.92"
   gem "rubocop-minitest", "~> 0.25"
   # The shared cop whitelist .rubocop.yml inherits (see its header). Pulls
   # rubocop-rails and rubocop-performance as dependencies; none of the three
