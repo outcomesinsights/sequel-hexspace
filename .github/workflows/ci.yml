@@ -175,7 +175,7 @@ jobs:
           # and the tags; a depth-1 clone has neither and cog exits 1 with
           # "unable to get any tag" (measured by gator in sequelizer).
           fetch-depth: 0
-      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
       - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
         with:
           just-version: "1" # mise.toml's pin; zizmor flags unpinned-tools without it
@@ -184,7 +184,7 @@ jobs:
       # in `lint` honours .gitignore, and without it zizmor audits the
       # workflows that gems ship (rubocop-sequel's, in sequelizer's first wired
       # run) and goes red here while staying green on every local clone.
-      - uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4 # v1.346.0
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           ruby-version: "4.0"
           bundler-cache: true
@@ -239,11 +239,11 @@ jobs:
           # persisted credential escapes the runner. Nothing here pushes.
           persist-credentials: false
           # No fetch-depth: this job runs `_test` only, never cog.
-      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
       - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
         with:
           just-version: "1" # mise.toml's pin; zizmor flags unpinned-tools without it
-      - uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4 # v1.346.0
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           ruby-version: ${{ matrix.ruby }}
           # Stays deliberately. zizmor's cache-poisoning rule is about a job on
